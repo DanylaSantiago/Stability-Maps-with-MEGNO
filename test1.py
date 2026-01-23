@@ -14,9 +14,7 @@ Msun = 1.988511886e30 # Masa solar en kg
 
 np.random.seed(15) # Para reproducibilidad
 
-
-
-## Funcion de simulacion (MEGNO)
+## Funcion de simulaci0n (MEGNO)
 #########
 
 def simulation(par):
@@ -33,8 +31,8 @@ def simulation(par):
     sim.integrator = "whfast"
     sim.ri_whfast.safe_mode = 0
 
-    # Paso temporal (adecuado para el planeta de periodo + corto)
-    sim.dt = 0.00076
+    # Paso temporal (adecuado para el planeta más interno)
+    sim.dt = 0.0006
 
     # Añadir estrella Kepler-62
     sim.add(m=0.69)  # masas solares
@@ -74,7 +72,7 @@ def simulation(par):
 
     try:
         # Integración (en unidades internas: ~órbitas internas)
-        sim.integrate(1e4, exact_finish_time=0)
+        sim.integrate(5e3, exact_finish_time=0)
         return sim.megno()
 
     except rebound.Escape:
@@ -83,27 +81,60 @@ def simulation(par):
 
 
 
-#Construcción del mapa
-##########
 
-# Resolucion mapa
-Ngrid = 9
+#Construcción del mapa
+
+# Resoluci0n del mapa
+Ngrid = 10
 
 # Factores relativos (no valores absolutos)
-# a_e, e_e: hasta 10%
+# a_e: +-10%
+# e_e: hasta el doble
+par_a = np.linspace(0.387 , 0.467 , Ngrid)
+par_e = np.linspace(0.0, 0.26, Ngrid)
 
-par_a = np.linspace(0.427 , 0.467 , Ngrid)
-par_e = np.linspace(0.13, 0.14, Ngrid)
-
-# Combinaciones de parametros
+# Combinaciones de parámetros
 parameters = [(a, e) for e in par_e for a in par_a]
 
 
 
-#Paralelizacion
-##########
+#Paralelizacion:
 
 with Pool() as pool:
     results = pool.map(simulation, parameters)
 
 results2d = np.array(results).reshape(Ngrid, Ngrid)
+
+np.save("megno_map_kepler62e.npy", results2d)
+np.save("par_a_kepler62e.npy", par_a)
+np.save("par_e_kepler62e.npy", par_e)
+
+
+simulation((7,0.1))
+
+
+fig = plt.figure(figsize=(7, 5))
+ax = plt.subplot(111)
+
+extent = [min(par_a), max(par_a), min(par_e), max(par_e)]
+
+im = ax.imshow(
+    results2d,
+    origin="lower",
+    aspect="auto",
+    extent=extent,
+    vmin=1.9,
+    vmax=4,
+    cmap="RdYlGn_r"
+)
+
+ax.set_xlabel(r"$a_e / a_{e,0}$")
+ax.set_ylabel(r"$e_e / e_{e,0}$")
+ax.scatter(0.427, 0.13, color='k', marker='o', s=200, label='Kepler-62e Nominal')
+
+
+cb = plt.colorbar(im, ax=ax)
+cb.set_label(r"$\langle Y \rangle$")
+
+plt.tight_layout()
+plt.show()
